@@ -1,0 +1,51 @@
+
+Project Blueprint: Smart Water Quality & Municipal Pipe-Leakage Detection System (Avishkaar Project)
+
+
+1. Project Goal & Core Concept
+
+A low-cost (under ₹3,000), smartphone-integrated water testing device and mobile app built with Flutter & Dart to empower citizens and Municipal Corporations (e.g., BMC) to detect underground pipe leakages and chemical/acidic water contamination in real time.
+• The Core Mechanism: Underground water pipe breaks create negative pressure that sucks surrounding soil, sewage, and industrial/chemical runoff into the water supply. By combining optical turbidity (light scattering) with electrochemical sensors (pH, TDS, Temperature) and GPS geo-tagging, the app detects contamination anomalies and pinpoints the exact location of broken pipes on a live municipal map.
+
+2. Hardware Setup & Budget (~₹2,200 – ₹2,500 Total)
+
+1. Optical Turbidity Chamber (Matte-Black Dark Box):
+	• A light-sealed, matte-black lined attachment that clips flush over the smartphone camera (using a foam gasket to block 100% of external sunlight/ambient light).
+	• Uses a narrow-beam LED positioned at a 90-degree angle to the phone camera (Nephelometry / Tyndall Effect) shining through a clear sample vial so the camera captures only light scattered by suspended particles (mud, rust, sewage).
+2. Electrochemical Sensor Module (Connected via Bluetooth to Flutter):
+	• ESP32 Development Board (~₹450): Reads sensor voltages, applies filtering/compensation, and sends JSON data to the Flutter app via Bluetooth (flutter_blue_plus).
+	• Analog pH Sensor Kit (~₹800): Detects acidic or alkaline chemical dumping and pipe corrosion.
+	• Gravity Analog TDS / EC Sensor (~₹350): Measures Total Dissolved Solids (ppm) to detect dissolved ionic chemicals, salts, fertilizers, and sewage seepage.
+	• DS18B20 Waterproof Temperature Sensor (~₹120): Provides real-time water temperature for automatic TDS/pH compensation.
+	• MOSFET / Transistor Power Switch + 100µF Capacitor (~₹50): Isolates sensor power and smooths voltage noise.
+
+3. Software Architecture (Flutter & Dart)
+
+• Camera & Optical Turbidity Engine (camera & image packages):
+	• Explicitly locks Auto-Exposure (ExposureMode.locked), Exposure Offset (0.0), Focus (FocusMode.locked), and Flash (FlashMode.off) so the phone camera does not artificially brighten murky water.
+	• Darkness Sanity Check: Captures a baseline frame with the internal LED OFF first; if pixel luminance exceeds a minimum threshold, it warns the user that ambient light is leaking into the box.
+	• Crops a center Region of Interest (ROI) of the light beam, calculates average relative luminance (0.299R + 0.587G + 0.114B), and maps it to NTU (Nephelometric Turbidity Units) via a calibration curve.
+• Contamination Fingerprinting & Baseline Anomaly Engine:
+	• Compares local readings against the neighborhood's normal baseline (e.g., normal municipal TDS/pH profile).
+	• High Turbidity + Normal TDS: Flags physical sediment/mud from a clean pipe break.
+	• High Turbidity + High TDS + pH Shift: Flags hazardous sewage/chemical infiltration.
+	• Includes an in-app Sensor Calibration Screen (using pH 4.0, 7.0, and 9.2 buffer solutions).
+• Geo-Tracking & Municipal Leak-Detection System (geolocator + Firebase/Firestore):
+	• Every water test is automatically tagged with exact GPS coordinates (Latitude/Longitude), timestamp, NTU, TDS, pH, and risk level.
+	• Cluster Leak Detection: When multiple users within a specific radius/ward submit anomalous spikes in turbidity or TDS/pH, the backend flags a Probable Underground Pipe Leakage Zone.
+	• Municipal Dashboard: Displays a live geospatial heatmap of contaminated zones and probable pipe burst locations so municipal engineers can dispatch repair teams immediately.
+
+4. Critical Flaws Identified & Engineering Safeguards Built In
+
+1. Ambient Light & Camera Auto-Exposure: Solved via a matte-black light-trapped dark box, LED-off darkness verification, and strict AE/Focus locking in Flutter.
+2. TDS-to-pH Electrical Cross-Talk: Running TDS and pH probes simultaneously in the same cup scrambles pH readings. Fix: ESP32 uses a transistor switch to power TDS ON -> read -> power TDS completely OFF -> wait 500ms -> read pH.
+3. pH Probe Dehydration: Dry storage ruins the glass bulb. Fix: Always store probe tip in 3M KCl storage solution (never distilled/RO water).
+4. Temperature Drift: Conductivity shifts ~2% per °C. Fix: Apply temperature compensation formula in code using the DS18B20 sensor: Compensated_TDS = Raw_TDS / (1 + 0.02 * (Temp - 25.0)).
+5. ESP32 ADC Noise & Sensor Stabilization: Analog pH probes need 30–60s to stabilize and ESP32 ADCs are noisy. Fix: Enforce a 45-second stabilization timer in the Flutter UI, take 30 samples, apply a trimmed-mean filter (drop top/bottom 5), and use a 100µF decoupling capacitor.
+6. Non-Ionic Chemical Limitation (Honest Scope): Electronic TDS/pH sensors detect ionic and acidic/alkaline chemicals, not non-conductive organic solvents/oils. Fix: Explicitly state this scope for Avishkaar judges and rely on multi-parameter baseline anomaly alerts + optical turbidity to catch combined leaks.
+
+5. Immediate Next Steps to Continue
+
+1. Write the ESP32 Arduino C++ firmware (sequential TDS/pH power switching, trimmed-mean filtering, temperature compensation, and Bluetooth transmission).
+2. Build the complete Flutter app screens (AE-locked camera turbidity scanner, Bluetooth sensor receiver, calibration wizard, and GPS map reporting).
+3. Finalize the 3D-printable / DIY dark box dimensions and Avishkaar pitch deck.
